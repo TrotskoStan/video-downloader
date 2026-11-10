@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Downloads
+downloads/*
+!downloads/.gitkeep
+
+# Build output
+dist/
+
+# Binaries
+bin/*.exe
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+
+# Temporary files
+*.tmp
+*.bak
+
+# AI
+context.md
+
+
