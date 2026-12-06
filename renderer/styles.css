@@ -276,6 +276,25 @@ footer {
     margin-left: auto;
 }
 
+.language-label {
+    margin: 0 0 0 12px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.language-select {
+    width: auto;
+    height: 30px;
+    padding: 0 28px 0 9px;
+    font-size: 11px;
+    background-position: right 8px center;
+}
+
+.footer-ready {
+    display: none;
+}
+
 @keyframes appear {
     from {
         opacity: 0;

@@ -2,6 +2,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("api", {
+    getSystemLocale: () => ipcRenderer.invoke("app:get-locale"),
+    getTranslations: () => ipcRenderer.invoke("app:get-translations"),
+    setLanguage: (language) => ipcRenderer.send("app:set-language", language),
     getVideoInfo: (url, profileId) =>
         ipcRenderer.invoke("video:get-info", {
             url,

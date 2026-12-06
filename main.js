@@ -1,7 +1,12 @@
 
-const { app, BrowserWindow, Menu } = require("electron");
+const { app, BrowserWindow, Menu, ipcMain } = require("electron");
 const { registerVideoHandlers } = require("./src/ipc/videoHandlers");
 const path = require("path");
+const translations = {
+    en: require("./renderer/locales/en.json"),
+    ru: require("./renderer/locales/ru.json"),
+};
+let selectedLanguage = "en";
 
 function createWindow() {
     const mainWindow = new BrowserWindow({
@@ -20,10 +25,23 @@ function createWindow() {
     mainWindow.removeMenu();
 
     mainWindow.webContents.on("context-menu", (event, params) => {
+        const labels = translations[selectedLanguage];
         const menu = Menu.buildFromTemplate([
-            { role: "cut", enabled: params.editFlags.canCut },
-            { role: "copy", enabled: params.editFlags.canCopy },
-            { role: "paste", enabled: params.editFlags.canPaste },
+            {
+                label: labels.contextCut,
+                click: () => mainWindow.webContents.cut(),
+                enabled: params.editFlags.canCut,
+            },
+            {
+                label: labels.contextCopy,
+                click: () => mainWindow.webContents.copy(),
+                enabled: params.editFlags.canCopy,
+            },
+            {
+                label: labels.contextPaste,
+                click: () => mainWindow.webContents.paste(),
+                enabled: params.editFlags.canPaste,
+            },
         ]);
 
         menu.popup();
@@ -43,6 +61,14 @@ app.whenReady().then(() => {
             createWindow();
         }
     });
+});
+
+ipcMain.handle("app:get-locale", () => app.getLocale());
+ipcMain.handle("app:get-translations", () => translations);
+ipcMain.on("app:set-language", (_event, language) => {
+    if (language === "en" || language === "ru") {
+        selectedLanguage = language;
+    }
 });
 
 app.on("window-all-closed", () => {

@@ -18,26 +18,26 @@
 
             <div class="header-title">
                 <h1>Video Downloader</h1>
-                <p class="subtitle">Download your videos in the quality you want</p>
-                <p class="author">Created by Stan Trotsko © 2026</p>
+                <p class="subtitle" data-i18n="subtitle">Download your videos in the quality you want</p>
+                <p class="author" data-i18n="author">Created by Stan Trotsko © 2026</p>
             </div>
 
             <div class="update-actions">
                 <button class="update-button" id="update-yt-dlp-button" type="button">
-                    Update yt-dlp
+                    <span data-i18n="updateButton">Update yt-dlp</span>
                 </button>
             </div>
         </header>
 
         <div id="update-status" class="update-status" role="status" aria-live="polite" hidden>
             <span id="update-status-message"></span>
-            <button id="close-update-status" class="close-update-status" type="button" aria-label="Close">×</button>
+            <button id="close-update-status" class="close-update-status" type="button" data-i18n-aria-label="close" aria-label="Close">×</button>
         </div>
 
         <section class="panel">
             <div class="profile-row">
                 <div class="profile-field">
-                    <label for="profile">Extraction profile</label>
+                    <label for="profile" data-i18n="profileLabel">Extraction profile</label>
                     <select id="profile">
                         <option value="default">Default</option>
                         <option value="alternative">Alternative</option>
@@ -47,33 +47,33 @@
             </div>
 
             <form id="video-form">
-                <label for="video-url">Video URL</label>
+                <label for="video-url" data-i18n="urlLabel">Video URL</label>
 
                 <div class="url-row">
                     <div class="url-input-wrapper">
-                        <input id="video-url" name="url" type="url" placeholder="Paste video URL here..."
+                        <input id="video-url" name="url" type="url" data-i18n-placeholder="urlPlaceholder" placeholder="Paste video URL here..."
                             autocomplete="off" required />
 
-                        <button type="button" id="clear-url-button" class="clear-url-button" aria-label="Clear URL"
+                        <button type="button" id="clear-url-button" class="clear-url-button" data-i18n-aria="clearUrl" data-i18n-title="clearUrl" aria-label="Clear URL"
                             title="Clear URL" hidden>
                             ×
                         </button>
                     </div>
 
                     <button class="primary-button" id="fetch-button" type="submit">
-                        Get video
+                        <span data-i18n="fetchButton">Get video</span>
                     </button>
                 </div>
             </form>
 
             <div id="status" class="status" role="status" aria-live="polite">
-                Paste a video URL to get started.
+                <span data-i18n="initialStatus">Paste a video URL to get started.</span>
             </div>
         </section>
 
         <section id="video-section" class="panel video-panel" hidden>
             <div class="video-info">
-                <img id="thumbnail" class="thumbnail" alt="Video thumbnail" />
+                <img id="thumbnail" class="thumbnail" data-i18n-alt="thumbnailAlt" alt="Video thumbnail" />
 
                 <div class="video-details">
                     <h2 id="video-title">Video title</h2>
@@ -84,30 +84,30 @@
 
             <div class="divider"></div>
 
-            <label for="quality">Video quality</label>
+            <label for="quality" data-i18n="qualityLabel">Video quality</label>
             <div class="download-row">
                 <select id="quality">
-                    <option value="">Choose resolution</option>
+                    <option value="" data-i18n="chooseResolution">Choose resolution</option>
                 </select>
 
                 <button class="primary-button" id="download-button" type="button" disabled>
-                    Download
+                    <span data-i18n="downloadButton">Download</span>
                 </button>
             </div>
 
             <details class="debug-panel" id="debug-panel">
-                <summary>Debug info — raw video data</summary>
+                <summary data-i18n="debugSummary">Debug info — raw video data</summary>
                 <textarea id="debug-output" class="debug-output" readonly spellcheck="false"
-                    placeholder="Video metadata will appear here after extraction..."></textarea>
+                    data-i18n-placeholder="debugPlaceholder" placeholder="Video metadata will appear here after extraction..."></textarea>
             </details>
 
             <div id="progress-section" class="progress-section" hidden>
                 <div class="progress-labels">
-                    <span id="progress-status">Downloading...</span>
+                    <span id="progress-status" data-i18n="downloading">Downloading...</span>
                     <span id="progress-percent">0%</span>
                 </div>
 
-                <div class="progress-track" role="progressbar" aria-label="Download progress" aria-valuemin="0"
+                <div class="progress-track" role="progressbar" data-i18n-aria-label="progressLabel" aria-label="Download progress" aria-valuemin="0"
                     aria-valuemax="100" aria-valuenow="0" id="progress-track">
                     <div id="progress-bar" class="progress-bar"></div>
                 </div>
@@ -121,7 +121,13 @@
 
         <footer>
             <span class="footer-dot"></span>
-            <span>Ready</span>
+            <label class="language-label" for="language-select" data-i18n="languageLabel">Language</label>
+            <select id="language-select" class="language-select" data-i18n-aria-label="languageLabel" aria-label="Language">
+                <option value="auto" data-i18n="languageAuto">Automatic</option>
+                <option value="en">English</option>
+                <option value="ru">Русский</option>
+            </select>
+            <span class="footer-ready" data-i18n="ready">Ready</span>
             <span class="footer-version">Version 1.0.0</span>
         </footer>
     </main>

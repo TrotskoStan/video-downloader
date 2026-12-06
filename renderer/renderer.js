@@ -1,4 +1,3 @@
-
 const form = document.querySelector("#video-form");
 const urlInput = document.querySelector("#video-url");
 const profileSelect = document.querySelector("#profile");
@@ -12,144 +11,187 @@ const progressPercent = document.querySelector("#progress-percent");
 const progressTrack = document.querySelector("#progress-track");
 const progressBar = document.querySelector("#progress-bar");
 const clearUrlButton = document.querySelector("#clear-url-button");
+const languageSelect = document.querySelector("#language-select");
 
-let unsubscribeDownloadProgress = null;
+let dictionaries = null;
+let currentLanguage = "en";
+let systemLanguage = "en";
 
-
-unsubscribeDownloadProgress = window.api.onDownloadProgress((progress) => {
-    const { percent, speed, eta } = progress;
-
-    progressSection.hidden = false;
-    progressStatus.querySelector(".loader")?.remove();
-
-    if (percent !== null && Number.isFinite(percent)) {
-        const value = Math.round(percent);
-
-        progressPercent.textContent = `${value}%`;
-        progressBar.style.width = `${value}%`;
-        progressTrack.setAttribute("aria-valuenow", String(value));
-
-        progressStatus.textContent =
-            value >= 100 ? "Finishing..." : "Downloading...";
+function t(key, values = {}) {
+    let message = dictionaries[currentLanguage][key] || dictionaries.en[key] || key;
+    for (const [name, value] of Object.entries(values)) {
+        message = message.replaceAll(`{${name}}`, value);
     }
+    return message;
+}
 
-    document.querySelector("#download-speed").textContent =
-        `Speed: ${speed || "—"}`;
+function applyLanguage(language) {
+    currentLanguage = language;
+    document.documentElement.lang = language;
+    window.api.setLanguage(language);
 
-    document.querySelector("#time-left").textContent =
-        `Remaining: ${eta || "—"}`;
-});
+    document.querySelectorAll("[data-i18n]").forEach((element) => {
+        element.textContent = t(element.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+        element.placeholder = t(element.dataset.i18nPlaceholder);
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach((element) => {
+        element.title = t(element.dataset.i18nTitle);
+    });
+    document.querySelectorAll("[data-i18n-aria]").forEach((element) => {
+        element.setAttribute("aria-label", t(element.dataset.i18nAria));
+    });
+    document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
+        element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
+    });
+    document.querySelectorAll("[data-i18n-alt]").forEach((element) => {
+        element.alt = t(element.dataset.i18nAlt);
+    });
 
+    document.querySelectorAll("#profile option").forEach((option) => {
+        option.textContent = t(`profile_${option.value}`);
+    });
+    document.title = t("appTitle");
+    document.querySelector("footer").setAttribute("aria-label", t("footerLabel"));
+    document.querySelector("#download-speed").textContent = t("speed", { value: "—" });
+    document.querySelector("#time-left").textContent = t("remaining", { value: "—" });
+    refreshDynamicLabels();
+}
 
-function setStatus(message, type = "") {
-    status.textContent = message;
+function refreshDynamicLabels() {
+    const quality = document.querySelector("#quality");
+    if (quality.dataset.empty && quality.options.length) {
+        quality.options[0].textContent = t("chooseResolution");
+    }
+    const savedStatus = status.dataset.messageKey;
+    if (savedStatus) {
+        setStatus(savedStatus, status.dataset.messageType || "", status.dataset.messageValues ? JSON.parse(status.dataset.messageValues) : {});
+    }
+    const progressKey = progressStatus.dataset.messageKey;
+    if (progressKey) progressStatus.firstChild.textContent = t(progressKey);
+}
+
+async function detectLanguage() {
+    const saved = localStorage.getItem("video-downloader-language");
+    let systemLocale = "en";
+    try {
+        systemLocale = await window.api.getSystemLocale();
+    } catch (error) {
+        console.warn("Could not read system locale:", error);
+    }
+    systemLanguage = /^ru(?:-|$)/i.test(systemLocale) ? "ru" : "en";
+    languageSelect.value = saved === "ru" || saved === "en" ? saved : "auto";
+    applyLanguage(languageSelect.value === "auto" ? systemLanguage : languageSelect.value);
+}
+
+function setStatus(key, type = "", values = {}) {
+    status.dataset.messageKey = key;
+    status.dataset.messageType = type;
+    status.dataset.messageValues = JSON.stringify(values);
+    status.textContent = t(key, values);
     status.className = `status ${type}`.trim();
-
-    if (message === "Extracting video information...") {
+    if (key === "extracting") {
         status.classList.add("loading");
-
         const loader = document.createElement("span");
         loader.className = "loader";
-
         status.appendChild(loader);
     }
 }
 
-
 function resetVideo() {
     videoSection.hidden = true;
     downloadButton.disabled = true;
-
-    document.querySelector("#quality").replaceChildren(
-        new Option("Choose resolution", "")
-    );
+    const quality = document.querySelector("#quality");
+    quality.replaceChildren(new Option(t("chooseResolution"), ""));
+    quality.dataset.empty = "true";
 }
 
 function formatDuration(seconds) {
-    if (seconds == null || !Number.isFinite(seconds)) {
-        return "Duration unavailable";
-    }
-
+    if (seconds == null || !Number.isFinite(seconds)) return t("durationUnavailable");
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
     const remainingSeconds = Math.floor(seconds % 60);
-
-    if (hours > 0) {
-        return `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
-    }
-
+    if (hours > 0) return `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
     return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
 }
 
 function renderVideoInfo(video) {
-    document.querySelector("#debug-output").value =
-        JSON.stringify(video, null, 2);
+    document.querySelector("#debug-output").value = JSON.stringify(video, null, 2);
     document.querySelector("#video-title").textContent = video.title;
-    document.querySelector("#video-uploader").textContent =
-        video.uploader || "Uploader unavailable";
-    document.querySelector("#video-duration").textContent =
-        formatDuration(video.duration);
-
+    document.querySelector("#video-uploader").textContent = video.uploader || t("uploaderUnavailable");
+    document.querySelector("#video-duration").textContent = formatDuration(video.duration);
     const thumbnail = document.querySelector("#thumbnail");
-
+    thumbnail.alt = t("thumbnailAlt");
     if (video.thumbnail) {
         thumbnail.hidden = false;
-
         thumbnail.onerror = () => {
             console.error("Thumbnail failed to load:", thumbnail.src);
-
             thumbnail.onerror = null;
             thumbnail.src = "./assets/thumbnail-placeholder.webp";
-            thumbnail.alt = "Thumbnail unavailable";
+            thumbnail.alt = t("thumbnailUnavailable");
         };
-
         thumbnail.src = video.thumbnail;
     } else {
         thumbnail.hidden = false;
         thumbnail.onerror = null;
         thumbnail.src = "./assets/thumbnail-placeholder.webp";
-        thumbnail.alt = "Thumbnail unavailable";
+        thumbnail.alt = t("thumbnailUnavailable");
     }
 
     const qualitySelect = document.querySelector("#quality");
-
     qualitySelect.replaceChildren();
-
+    qualitySelect.dataset.empty = "false";
     video.formats.forEach((format) => {
-        const audioLabel = format.hasAudio
-            ? ""
-            : " (audio merged separately)";
-
-        qualitySelect.add(
-            new Option(
-                `${format.resolution}${audioLabel}`,
-                format.height
-            )
-        );
+        const audioLabel = format.hasAudio ? "" : t("audioMerged");
+        qualitySelect.add(new Option(`${format.resolution}${audioLabel}`, format.height));
     });
-
-    // Select the highest available resolution by default.
     if (qualitySelect.options.length > 0) {
         qualitySelect.selectedIndex = 0;
         downloadButton.disabled = false;
     } else {
-        qualitySelect.add(new Option("No resolutions available", ""));
+        qualitySelect.add(new Option(t("noResolutions"), ""));
         downloadButton.disabled = true;
     }
-
     videoSection.hidden = false;
-    //downloadButton.disabled = true;
 }
+
+window.api.onDownloadProgress((progress) => {
+    const { percent, speed, eta } = progress;
+    progressSection.hidden = false;
+    progressStatus.querySelector(".loader")?.remove();
+    if (percent !== null && Number.isFinite(percent)) {
+        const value = Math.round(percent);
+        progressPercent.textContent = `${value}%`;
+        progressBar.style.width = `${value}%`;
+        progressTrack.setAttribute("aria-valuenow", String(value));
+        progressStatus.dataset.messageKey = value >= 100 ? "finishing" : "downloading";
+        progressStatus.textContent = t(progressStatus.dataset.messageKey);
+    }
+    document.querySelector("#download-speed").textContent = t("speed", { value: speed || "—" });
+    document.querySelector("#time-left").textContent = t("remaining", { value: eta || "—" });
+});
+
+languageSelect.addEventListener("change", () => {
+    const selectedLanguage = languageSelect.value;
+    if (selectedLanguage === "auto") {
+        localStorage.removeItem("video-downloader-language");
+        applyLanguage(systemLanguage);
+        return;
+    }
+
+    localStorage.setItem("video-downloader-language", selectedLanguage);
+    applyLanguage(selectedLanguage);
+});
 
 urlInput.addEventListener("input", () => {
     resetVideo();
+    clearUrlButton.hidden = !urlInput.value;
 });
 
 profileSelect.addEventListener("change", () => {
-    const profileName =
-        profileSelect.options[profileSelect.selectedIndex].text;
-
-    setStatus(`Selected profile: ${profileName}.`);
+    const names = { default: "profile_default", alternative: "profile_alternative", compatibility: "profile_compatibility" };
+    setStatus("profileSelected", "", { name: t(names[profileSelect.value]) });
 });
 
 document.querySelector("#quality").addEventListener("change", (event) => {
@@ -158,44 +200,24 @@ document.querySelector("#quality").addEventListener("change", (event) => {
 
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
-
     const url = urlInput.value.trim();
-
-    if (!url) {
-        setStatus("Please enter a video URL.", "error");
-        return;
-    }
-
+    if (!url) return setStatus("enterUrl", "error");
     try {
         const parsedUrl = new URL(url);
-
-        if (!["http:", "https:"].includes(parsedUrl.protocol)) {
-            setStatus("Only HTTP and HTTPS URLs are supported.", "error");
-            return;
-        }
+        if (!["http:", "https:"].includes(parsedUrl.protocol)) return setStatus("httpOnly", "error");
     } catch {
-        setStatus("Please enter a valid URL.", "error");
-        return;
+        return setStatus("validUrl", "error");
     }
-
-    const profileId = profileSelect.value;
-
     fetchButton.disabled = true;
     resetVideo();
-    setStatus("Extracting video information...");
-
+    setStatus("extracting");
     try {
-        const video = await window.api.getVideoInfo(url, profileId);
-
+        const video = await window.api.getVideoInfo(url, profileSelect.value);
         renderVideoInfo(video);
-        setStatus("Video information loaded successfully.", "success");
+        setStatus("loaded", "success");
     } catch (error) {
         console.error("Video extraction failed:", error);
-
-        setStatus(
-            error.message || "Failed to extract video information.",
-            "error"
-        );
+        setStatus("extractFailed", "error");
     } finally {
         fetchButton.disabled = false;
     }
@@ -204,89 +226,82 @@ form.addEventListener("submit", async (event) => {
 downloadButton.addEventListener("click", async () => {
     const url = urlInput.value.trim();
     const height = Number(document.querySelector("#quality").value);
-    const profileId = profileSelect.value;
-
     downloadButton.disabled = true;
     fetchButton.disabled = true;
-
     progressSection.hidden = false;
-    progressStatus.textContent = "Starting download...";
-
+    progressStatus.dataset.messageKey = "downloadStarting";
+    progressStatus.textContent = t("downloadStarting");
     const loader = document.createElement("span");
     loader.className = "loader";
     progressStatus.appendChild(loader);
-
     progressPercent.textContent = "0%";
     progressBar.style.width = "0%";
     progressTrack.setAttribute("aria-valuenow", "0");
-
-    document.querySelector("#download-speed").textContent = "Speed: —";
-    document.querySelector("#time-left").textContent = "Remaining: —";
-
-    setStatus("Downloading video...");
-
+    document.querySelector("#download-speed").textContent = t("speed", { value: "—" });
+    document.querySelector("#time-left").textContent = t("remaining", { value: "—" });
+    setStatus("downloadStatus");
     try {
-        await window.api.downloadVideo(url, height, profileId);
-
-        progressStatus.textContent = "Download complete";
+        await window.api.downloadVideo(url, height, profileSelect.value);
+        progressStatus.dataset.messageKey = "downloadComplete";
+        progressStatus.textContent = t("downloadComplete");
         progressPercent.textContent = "100%";
         progressBar.style.width = "100%";
         progressTrack.setAttribute("aria-valuenow", "100");
-
-        setStatus("Video downloaded successfully.", "success");
+        setStatus("downloadSuccess", "success");
     } catch (error) {
         console.error("Video download failed:", error);
-
-        progressStatus.textContent = "Download failed";
-        setStatus(
-            error.message || "Failed to download video.",
-            "error"
-        );
+        progressStatus.dataset.messageKey = "downloadFailed";
+        progressStatus.textContent = t("downloadFailed");
+        setStatus("downloadError", "error");
     } finally {
         downloadButton.disabled = !document.querySelector("#quality").value;
         fetchButton.disabled = false;
     }
 });
 
-
-
-const updateYtDlpButton = document.querySelector("#update-yt-dlp-button");
-const updateStatus = document.querySelector("#update-status");
-const updateStatusMessage = document.querySelector("#update-status-message");
-
-const closeUpdateStatus = document.querySelector("#close-update-status");
-
-closeUpdateStatus.addEventListener("click", () => {
-    updateStatus.hidden = true;
+document.querySelector("#close-update-status").addEventListener("click", () => {
+    document.querySelector("#update-status").hidden = true;
 });
 
-updateYtDlpButton.addEventListener("click", async () => {
-    updateYtDlpButton.disabled = true;
-    updateYtDlpButton.textContent = "Updating...";
+document.querySelector("#update-yt-dlp-button").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const buttonText = button.querySelector("[data-i18n]");
+    const updateStatus = document.querySelector("#update-status");
+    const updateMessage = document.querySelector("#update-status-message");
+    button.disabled = true;
+    buttonText.textContent = t("updateBusy");
     updateStatus.hidden = false;
-    updateStatusMessage.textContent = "Updating yt-dlp to nightly...";
+    updateMessage.textContent = t("updateStarted");
     updateStatus.className = "update-status";
-
     try {
         const result = await window.api.updateYtDlp();
-
-        updateStatusMessage.textContent = result.message;
+        updateMessage.textContent = result.message || t("updateCompleteFallback");
         updateStatus.classList.add("success");
     } catch (error) {
-        updateStatusMessage.textContent = `Update failed: ${error.message}`;
+        console.error("yt-dlp update failed:", error);
+        updateMessage.textContent = t("updateFailed", { message: error.message });
         updateStatus.classList.add("error");
     } finally {
-        updateYtDlpButton.disabled = false;
-        updateYtDlpButton.textContent = "Update yt-dlp";
+        button.disabled = false;
+        buttonText.textContent = t("updateButton");
     }
-});
-
-urlInput.addEventListener("input", () => {
-    clearUrlButton.hidden = !urlInput.value;
 });
 
 clearUrlButton.addEventListener("click", () => {
     urlInput.value = "";
     clearUrlButton.hidden = true;
+    resetVideo();
     urlInput.focus();
 });
+
+document.querySelector("#quality").dataset.empty = "true";
+window.api.getTranslations()
+    .then((loadedDictionaries) => {
+        dictionaries = loadedDictionaries;
+        return detectLanguage();
+    })
+    .catch((error) => {
+        console.error("Could not load translations:", error);
+        dictionaries = { en: {}, ru: {} };
+        detectLanguage();
+    });
