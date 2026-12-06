@@ -40,8 +40,11 @@ button:disabled {
 }
 
 .app {
+    display: flex;
+    flex-direction: column;
     width: 100%;
     max-width: 820px;
+    min-height: calc(100vh - 72px);
     margin: 0 auto;
 }
 
@@ -261,6 +264,7 @@ footer {
     align-items: center;
     gap: 8px;
     padding: 8px 3px;
+    margin-top: auto;
     color: var(--muted);
     font-size: 11px;
 }
