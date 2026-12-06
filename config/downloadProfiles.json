@@ -14,21 +14,19 @@
                 "--newline",
                 "--progress-template",
                 "download:%(progress)j",
+                "--progress-template",
+                "postprocess:%(progress)j",
                 "--no-playlist",
                 "--concurrent-fragments",
                 "8",
                 "--ffmpeg-location",
-                "{ffmpegPath}",
-                "-f",
-                "{format}",
-                "--merge-output-format",
-                "{mergeOutputFormat}",
-                "-o",
-                "{outputTemplate}"
+                "{ffmpegPath}"
             ],
             "format": "bestvideo[height<={resolution}]+bestaudio/best[height<={resolution}]",
             "mergeOutputFormat": "mp4",
-            "outputTemplate": "%(title).200B [%(id)s] {resolution}p.%(ext)s"
+            "outputTemplate": "%(title).200B [%(id)s] {resolution}p.%(ext)s",
+            "audioFormat": "bestaudio",
+            "audioOutputTemplate": "%(title).200B [%(id)s].%(ext)s"
         }
     },
     "profiles": {

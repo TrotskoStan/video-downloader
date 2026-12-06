@@ -11,11 +11,12 @@ contextBridge.exposeInMainWorld("api", {
             profileId,
         }),
 
-    downloadVideo: (url, height, profileId) =>
+    downloadVideo: (url, height, profileId, mode) =>
         ipcRenderer.invoke("video:download", {
             url,
             height,
             profileId,
+            mode,
         }),
 
     updateYtDlp: () =>

@@ -93,11 +93,21 @@ function runYtDlpWithProgress(args, onProgress) {
             try {
                 const progress = JSON.parse(line);
 
+                if (progress.status === "started" || progress.status === "finished") {
+                    onProgress({
+                        stage: "postprocess",
+                        status: progress.status,
+                        postprocessor: progress.postprocessor || null,
+                    });
+                    return;
+                }
+
                 const percent = parseFloat(
                     progress._percent_str ?? progress._percent
                 );
 
                 onProgress({
+                    stage: "download",
                     percent: Number.isFinite(percent) ? percent : null,
                     speed: progress._speed_str || null,
                     eta: progress._eta_str || null,
@@ -143,12 +153,6 @@ function runYtDlpWithProgress(args, onProgress) {
                 );
                 return;
             }
-
-            onProgress({
-                percent: 100,
-                speed: null,
-                eta: "00:00",
-            });
 
             resolve({ success: true });
         });
@@ -222,11 +226,16 @@ function downloadVideo(
     url,
     height,
     profileId = "default",
-    onProgress = () => { }
+    onProgress = () => { },
+    mode = "video"
 ) {
+    if (!["video", "mp3"].includes(mode)) {
+        return Promise.reject(new Error("Invalid download mode."));
+    }
+
     const resolution = Number(height);
 
-    if (!Number.isInteger(resolution) || resolution <= 0) {
+    if (mode === "video" && (!Number.isInteger(resolution) || resolution <= 0)) {
         return Promise.reject(new Error("Invalid video resolution."));
     }
 
@@ -250,13 +259,12 @@ function downloadVideo(
         );
     }
 
-    const format = replacePlaceholders(
-        downloadSettings.format,
-        { resolution }
-    );
-
+    const isMp3 = mode === "mp3";
+    const format = isMp3
+        ? downloadSettings.audioFormat
+        : replacePlaceholders(downloadSettings.format, { resolution });
     const outputFilename = replacePlaceholders(
-        downloadSettings.outputTemplate,
+        isMp3 ? downloadSettings.audioOutputTemplate : downloadSettings.outputTemplate,
         { resolution }
     );
 
@@ -266,13 +274,19 @@ function downloadVideo(
         ffmpegPath,
         format,
         resolution,
-        mergeOutputFormat: downloadSettings.mergeOutputFormat,
         outputTemplate,
     };
 
     const args = [
         ...resolveArgs(downloadSettings.args, values),
         ...resolveArgs(profile.args || [], values),
+        "-f",
+        format,
+        ...(isMp3
+            ? ["--extract-audio", "--audio-format", "mp3"]
+            : ["--merge-output-format", downloadSettings.mergeOutputFormat]),
+        "-o",
+        outputTemplate,
         url,
     ];
 

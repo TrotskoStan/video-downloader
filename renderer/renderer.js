@@ -16,6 +16,7 @@ const languageSelect = document.querySelector("#language-select");
 let dictionaries = null;
 let currentLanguage = "en";
 let systemLanguage = "en";
+let activeDownloadMode = "video";
 
 function t(key, values = {}) {
     let message = dictionaries[currentLanguage][key] || dictionaries.en[key] || key;
@@ -64,6 +65,8 @@ function refreshDynamicLabels() {
     if (quality.dataset.empty && quality.options.length) {
         quality.options[0].textContent = t("chooseResolution");
     }
+    const mp3Option = quality.querySelector('option[value="mp3"]');
+    if (mp3Option) mp3Option.textContent = t("downloadMp3");
     const savedStatus = status.dataset.messageKey;
     if (savedStatus) {
         setStatus(savedStatus, status.dataset.messageType || "", status.dataset.messageValues ? JSON.parse(status.dataset.messageValues) : {});
@@ -146,17 +149,31 @@ function renderVideoInfo(video) {
         const audioLabel = format.hasAudio ? "" : t("audioMerged");
         qualitySelect.add(new Option(`${format.resolution}${audioLabel}`, format.height));
     });
-    if (qualitySelect.options.length > 0) {
-        qualitySelect.selectedIndex = 0;
-        downloadButton.disabled = false;
-    } else {
-        qualitySelect.add(new Option(t("noResolutions"), ""));
-        downloadButton.disabled = true;
+    if (qualitySelect.options.length === 0) {
+        const unavailable = new Option(t("noResolutions"), "");
+        unavailable.disabled = true;
+        qualitySelect.add(unavailable);
     }
+    qualitySelect.add(new Option(t("downloadMp3"), "mp3"));
+    qualitySelect.selectedIndex = 0;
+    downloadButton.disabled = !qualitySelect.value;
     videoSection.hidden = false;
 }
 
 window.api.onDownloadProgress((progress) => {
+    if (progress.stage === "postprocess") {
+        progressStatus.querySelector(".loader")?.remove();
+        const isMp3Conversion = activeDownloadMode === "mp3"
+            && progress.postprocessor?.toLowerCase().includes("extractaudio");
+        progressStatus.dataset.messageKey = isMp3Conversion && progress.status === "started"
+            ? "convertingMp3"
+            : "finishing";
+        progressStatus.textContent = t(progressStatus.dataset.messageKey);
+        document.querySelector("#download-speed").textContent = t("speed", { value: "—" });
+        document.querySelector("#time-left").textContent = t("remaining", { value: "—" });
+        return;
+    }
+
     const { percent, speed, eta } = progress;
     progressSection.hidden = false;
     progressStatus.querySelector(".loader")?.remove();
@@ -165,11 +182,16 @@ window.api.onDownloadProgress((progress) => {
         progressPercent.textContent = `${value}%`;
         progressBar.style.width = `${value}%`;
         progressTrack.setAttribute("aria-valuenow", String(value));
-        progressStatus.dataset.messageKey = value >= 100 ? "finishing" : "downloading";
+        progressStatus.dataset.messageKey = value >= 100
+            ? activeDownloadMode === "mp3" ? "convertingMp3" : "finishing"
+            : "downloading";
         progressStatus.textContent = t(progressStatus.dataset.messageKey);
     }
-    document.querySelector("#download-speed").textContent = t("speed", { value: speed || "—" });
-    document.querySelector("#time-left").textContent = t("remaining", { value: eta || "—" });
+    const displaySpeed = activeDownloadMode === "mp3" && percent >= 100 ? "—" : speed || "—";
+    document.querySelector("#download-speed").textContent = t("speed", { value: displaySpeed });
+    document.querySelector("#time-left").textContent = t("remaining", {
+        value: activeDownloadMode === "mp3" && percent >= 100 ? "—" : eta || "—",
+    });
 });
 
 languageSelect.addEventListener("change", () => {
@@ -225,7 +247,10 @@ form.addEventListener("submit", async (event) => {
 
 downloadButton.addEventListener("click", async () => {
     const url = urlInput.value.trim();
-    const height = Number(document.querySelector("#quality").value);
+    const selectedFormat = document.querySelector("#quality").value;
+    const mode = selectedFormat === "mp3" ? "mp3" : "video";
+    activeDownloadMode = mode;
+    const height = mode === "video" ? Number(selectedFormat) : null;
     downloadButton.disabled = true;
     fetchButton.disabled = true;
     progressSection.hidden = false;
@@ -239,22 +264,22 @@ downloadButton.addEventListener("click", async () => {
     progressTrack.setAttribute("aria-valuenow", "0");
     document.querySelector("#download-speed").textContent = t("speed", { value: "—" });
     document.querySelector("#time-left").textContent = t("remaining", { value: "—" });
-    setStatus("downloadStatus");
+    setStatus(mode === "mp3" ? "audioDownloadStatus" : "downloadStatus");
     try {
-        await window.api.downloadVideo(url, height, profileSelect.value);
+        await window.api.downloadVideo(url, height, profileSelect.value, mode);
         progressStatus.dataset.messageKey = "downloadComplete";
         progressStatus.textContent = t("downloadComplete");
         progressPercent.textContent = "100%";
         progressBar.style.width = "100%";
         progressTrack.setAttribute("aria-valuenow", "100");
-        setStatus("downloadSuccess", "success");
+        setStatus(mode === "mp3" ? "audioDownloadSuccess" : "downloadSuccess", "success");
     } catch (error) {
         console.error("Video download failed:", error);
         progressStatus.dataset.messageKey = "downloadFailed";
         progressStatus.textContent = t("downloadFailed");
         setStatus("downloadError", "error");
     } finally {
-        downloadButton.disabled = !document.querySelector("#quality").value;
+        downloadButton.disabled = mode === "video" && !document.querySelector("#quality").value;
         fetchButton.disabled = false;
     }
 });

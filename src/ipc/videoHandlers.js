@@ -33,7 +33,7 @@ function registerVideoHandlers() {
         return getVideoInfo(validUrl, profileId || "default");
     });
 
-    ipcMain.handle("video:download", async (event, { url, height, profileId }) => {
+    ipcMain.handle("video:download", async (event, { url, height, profileId, mode }) => {
         const validUrl = validateUrl(url);
 
         return downloadVideo(
@@ -44,7 +44,8 @@ function registerVideoHandlers() {
                 if (!event.sender.isDestroyed()) {
                     event.sender.send("video:download-progress", progress);
                 }
-            }
+            },
+            mode || "video"
         );
     });
 
